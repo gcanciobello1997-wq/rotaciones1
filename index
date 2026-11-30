@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8">
+<html lang="es">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Rotaciones Valencia</title>
 <style>
@@ -17,8 +19,8 @@ button{cursor:pointer}
 .pill.on{border-width:2px;font-weight:600}
 .tabs button.on{background:var(--fg);color:var(--bg)}
 .nav{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 10px}
-.nav b{font-size:16px}
-.day{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+.nav b{font-size:16px;text-transform:capitalize}
+.day{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px;cursor:pointer}
 .day.today{border:2px solid var(--fg)}
 .day.we{opacity:.55;padding:6px 10px}
 .dh{display:flex;justify-content:space-between;margin-bottom:6px}
@@ -31,12 +33,13 @@ button{cursor:pointer}
 .mk{margin-top:6px;display:flex;flex-direction:column;gap:3px}
 .bd{font-size:12px;border-radius:8px;padding:3px 8px}
 .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.gh{text-align:center;font-size:12px;color:var(--mut)}
+.gh{text-align:center;font-size:12px;color:var(--mut);padding-bottom:4px}
 .cell{aspect-ratio:1/1.1;padding:3px;border-radius:10px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;font-size:13px;border:1px solid var(--line);background:var(--card);cursor:pointer}
 .cell.blank{border:0;background:none;cursor:default}
 .cell.holc{background:#FCE9B8;color:#5a4300}
 .cell.today{border:2px solid var(--fg)}
-.dots{display:flex;gap:3px}
+.cell.sel{outline:2px solid #3C3489}
+.dots{display:flex;gap:3px;flex-wrap:wrap;justify-content:center}
 .dt{width:8px;height:8px;border-radius:50%}
 .sm{font-size:11px;font-weight:600}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
@@ -45,97 +48,269 @@ button{cursor:pointer}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .warn{background:#FCE9B8;color:#5a4300;border-radius:10px;padding:8px 10px;font-size:13px;margin-bottom:10px}
 .leg{font-size:12px;color:var(--mut);margin-top:10px}
-</style></head><body><div id="app">
-<h1>Rotaciones · Valencia</h1>
-<div id="warn"></div>
-<div class="row" id="who"></div>
-<div class="row tabs" id="tabs"></div>
-<div id="main"></div>
-<div id="panel"></div>
-<div class="leg">Gran Vía (GV), Luis Vives (LV), La Paz (LP). Si alguien falta, Luis Vives queda sin abrir. Los festivos de 2027 son provisionales hasta que se publiquen los oficiales.</div>
+.phd{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Rotaciones · Valencia</h1>
+  <div id="warn"></div>
+  <div class="row" id="who"></div>
+  <div class="row tabs" id="tabs"></div>
+  <div id="main"></div>
+  <div id="panel"></div>
+  <div class="leg">Gran Vía (GV), Luis Vives (LV), La Paz (LP). Si alguien falta, Luis Vives queda sin abrir. Los festivos de 2027 son provisionales hasta que se publiquen los oficiales.</div>
 </div>
+
 <script>
-var P=['Gaby','Effy','Flor'];
-var C={Gaby:['#F8C8DC','#72243E'],Effy:['#D9CCF5','#3C3489'],Flor:['#BDE8D0','#085041']};
-var OS=['GV','LV','LP'],OF=['Gran Vía','Luis Vives','La Paz'];
-var TL={vac:'Vacaciones',off:'Día libre',half:'Medio día'};
-var DN=['L','M','X','J','V','S','D'];
-var MN=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
-var HOL={'2026-01-01':'Año Nuevo','2026-01-06':'Reyes','2026-01-22':'San Vicente Mártir','2026-03-19':'San José','2026-04-03':'Viernes Santo','2026-04-06':'Lunes de Pascua','2026-04-13':'San Vicente Ferrer','2026-05-01':'Día del Trabajo','2026-06-24':'San Juan','2026-08-15':'Asunción','2026-10-09':'Día de la Comunitat','2026-10-12':'Fiesta Nacional','2026-12-08':'Inmaculada','2026-12-25':'Navidad',
-'2027-01-01':'Año Nuevo','2027-01-06':'Reyes','2027-03-19':'San José','2027-03-26':'Viernes Santo','2027-03-29':'Lunes de Pascua','2027-05-01':'Día del Trabajo','2027-06-24':'San Juan','2027-08-15':'Asunción','2027-10-09':'Día de la Comunitat','2027-10-12':'Fiesta Nacional','2027-11-01':'Todos los Santos','2027-12-08':'Inmaculada','2027-12-25':'Navidad'};
-var M={},W={},db=null,me='all',view='week',cur=td(),sel=null;
-function p2(n){return(n<10?'0':'')+n}
-function td(){var d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate())}
-function U(s){var a=s.split('-');return Date.UTC(+a[0],a[1]-1,+a[2])}
-function S(t){var d=new Date(t);return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())}
-function add(s,n){return S(U(s)+n*864e5)}
-function dow(s){return(new Date(U(s)).getUTCDay()+6)%7}
-function mon(s){return add(s,-dow(s))}
-function wk(s){return Math.round((U(mon(s))-U('2026-01-05'))/6048e5)}
-function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function fd(s){var a=s.split('-');return DN[dow(s)]+' '+(+a[2])+' '+MN[a[1]-1].slice(0,3)}
-function base(s){var m=mon(s);if(W[m])return[W[m].a,W[m].b,W[m].c];var k=wk(s);return[0,1,2].map(function(i){return P[(((k+1+i)%3)+3)%3]})}
-function away(s,p){var m=p&&M[s+'_'+p];return !!m&&(m.t==='vac'||m.t==='off')}
-function asg(s){if(dow(s)>4||HOL[s])return null;var a=base(s),f=[];
-for(var i=0;i<3;i++)if(away(s,a[i])){a[i]=null;f.push(i)}
-if(a[1]){var j=f.filter(function(i){return i!==1})[0];if(j!==undefined){a[j]=a[1];a[1]=null}}
-return a}
-function chip(p,dim){if(!p)return'<span class="chip none">cerrada</span>';var c=C[p];return'<span class="chip'+(dim&&me!=='all'&&me!==p?' dim':'')+'" style="background:'+c[0]+';color:'+c[1]+'">'+p+'</span>'}
-function badges(s){return P.filter(function(p){return M[s+'_'+p]}).map(function(p){var m=M[s+'_'+p],c=C[p];
-return'<span class="bd" style="background:'+c[0]+';color:'+c[1]+'">'+p+(m.t?' · '+TL[m.t]:'')+(m.h?' · '+esc(m.h):'')+(m.n?' · '+esc(m.n):'')+'</span>'}).join('')}
-function rWho(){document.getElementById('who').innerHTML='<button class="pill'+(me==='all'?' on':'')+'" data-me="all">Todas</button>'+P.map(function(p){return'<button class="pill'+(me===p?' on':'')+'" data-me="'+p+'" style="background:'+C[p][0]+';color:'+C[p][1]+';border-color:'+C[p][1]+'">'+p+'</button>'}).join('')}
-function rTabs(){document.getElementById('tabs').innerHTML='<button class="'+(view==='week'?'on':'')+'" data-v="week">Semana</button><button class="'+(view==='month'?'on':'')+'" data-v="month">Mes</button>'}
-function nav(t){return'<div class="nav"><button data-nav="-1" aria-label="Anterior">‹</button><b>'+t+'</b><button data-nav="1" aria-label="Siguiente">›</button></div><div class="row"><button data-act="today">Hoy</button></div>'}
-function rWeek(){var m=mon(cur),e=add(m,6),a=m.split('-'),b=e.split('-');
-var h=nav((+a[2])+' '+MN[a[1]-1].slice(0,3)+' – '+(+b[2])+' '+MN[b[1]-1].slice(0,3)+' '+b[0]);
-for(var i=0;i<7;i++){var s=add(m,i),as=asg(s),we=i>4,hol=HOL[s];
-h+='<div class="day'+(we?' we':'')+(s===td()?' today':'')+'" data-d="'+s+'"><div class="dh"><b>'+fd(s)+'</b>'+(hol?'<span class="hol">'+hol+'</span>':'')+'</div>';
-if(as)h+='<div class="offs">'+as.map(function(p,j){return'<div><div class="of">'+OF[j]+'</div>'+chip(p,1)+'</div>'}).join('')+'</div>';
-var b2=badges(s);if(b2)h+='<div class="mk">'+b2+'</div>';h+='</div>'}
-return h}
-function rMonth(){var a=cur.split('-'),f=a[0]+'-'+a[1]+'-01',lead=dow(f),n=new Date(Date.UTC(+a[0],+a[1],0)).getUTCDate();
-var h=nav(MN[a[1]-1]+' '+a[0])+'<div class="grid">'+DN.map(function(d){return'<div class="gh">'+d+'</div>'}).join('');
-for(var i=0;i<lead;i++)h+='<div class="cell blank"></div>';
-for(var d=1;d<=n;d++){var s=a[0]+'-'+a[1]+'-'+p2(d),as=asg(s),hol=HOL[s],mk=P.some(function(p){return M[s+'_'+p]}),inner='';
-if(as){if(me!=='all'){var j=as.indexOf(me),c=C[me];inner=j>=0?'<span class="sm" style="color:'+c[1]+'">'+OS[j]+'</span>':'<span class="sm">–</span>'}
-else inner='<span class="dots">'+as.map(function(p){return'<span class="dt" style="background:'+(p?C[p][1]:'#bbb')+'"></span>'}).join('')+'</span>'}
-else inner='<span class="sm">'+(hol?'F':'')+'</span>';
-var st='';if(as&&me!=='all'&&as.indexOf(me)>=0)st=' style="background:'+C[me][0]+'"';
-h+='<button class="cell'+(hol?' holc':'')+(s===td()?' today':'')+'"'+st+' data-d="'+s+'"><span>'+d+(mk?'•':'')+'</span>'+inner+'</button>'}
-return h+'</div>'}
-function rPanel(){var el=document.getElementById('panel');if(!sel){el.innerHTML='';return}
-if(el.contains(document.activeElement)&&document.activeElement.tagName!=='BODY')return;
-var as=asg(sel),hol=HOL[sel],m=mon(sel),bs=base(sel);
-var h='<div class="card"><div class="dh"><b>'+fd(sel)+'</b><button data-act="close" aria-label="Cerrar">✕</button></div>';
-if(hol)h+='<div class="hol" style="display:inline-block;margin-bottom:6px">Festivo: '+hol+'</div>';
-if(as)h+='<div class="offs">'+as.map(function(p,j){return'<div><div class="of">'+OF[j]+'</div>'+chip(p,0)+'</div>'}).join('')+'</div>';
-P.forEach(function(p){var x=M[sel+'_'+p]||{},c=C[p];
-h+='<div class="pr"><span class="chip" style="background:'+c[0]+';color:'+c[1]+'">'+p+'</span><select id="t_'+p+'"><option value="">Normal</option>'+Object.keys(TL).map(function(k){return'<option value="'+k+'"'+(x.t===k?' selected':'')+'>'+TL[k]+'</option>'}).join('')+'</select>'
-+'<div class="two"><input type="time" id="h_'+p+'" value="'+esc(x.h||'')+'" aria-label="Hora"><input type="date" id="u_'+p+'" aria-label="Hasta el día" title="Hasta el día (opcional)"></div>'
-+'<input id="n_'+p+'" placeholder="Nota: visita médica, salgo antes…" value="'+esc(x.n||'')+'"><button data-act="save" data-p="'+p+'">Guardar '+p+'</button></div>'});
-h+='<div class="pr"><b>Rotación de esta semana</b><div class="of" style="text-align:left">Cambia quién va a cada oficina solo en esta semana.</div>'+[0,1,2].map(function(j){return'<label>'+OF[j]+'<select id="w'+j+'">'+P.map(function(p){return'<option'+(bs[j]===p?' selected':'')+'>'+p+'</option>'}).join('')+'</select></label>'}).join('')
-+'<button data-act="wsave">Guardar semana</button>'+(W[m]?'<button data-act="wreset">Volver a la rotación automática</button>':'')+'</div></div>';
-el.innerHTML=h}
-function R(){rWho();rTabs();document.getElementById('main').innerHTML=view==='week'?rWeek():rMonth();rPanel()}
-function ro(){if(!db){alert('Abre el enlace con tu cuenta de Claude para poder guardar cambios.');return true}return false}
-function save(p){if(ro())return;var g=function(k){return document.getElementById(k+'_'+p).value},t=g('t'),h=g('h'),n=g('n').trim(),u=g('u');
-var ds=[sel];if(u&&u>sel){var d=sel;while(d<u){d=add(d,1);if(dow(d)<5)ds.push(d)}}
-ds.forEach(function(d){var r=db.collection('marks').doc(d+'_'+p);if(!t&&!h&&!n)r.delete().catch(function(){});else r.set({d:d,p:p,t:t,h:h,n:n}).catch(function(){alert('No se pudo guardar')})})}
-function wsave(){if(ro())return;var v=function(j){return document.getElementById('w'+j).value};
-db.collection('weeks').doc(mon(sel)).set({a:v(0),b:v(1),c:v(2)})}
-document.addEventListener('click',function(e){var t=e.target.closest('[data-me],[data-v],[data-nav],[data-d],[data-act]');if(!t)return;
-if(t.dataset.me){me=t.dataset.me;try{localStorage.setItem('me',me)}catch(x){}}
-else if(t.dataset.v){view=t.dataset.v}
-else if(t.dataset.nav){var n=+t.dataset.nav;if(view==='week')cur=add(cur,7*n);else{var a=cur.split('-'),d=new Date(Date.UTC(+a[0],a[1]-1+n,1));cur=S(d)}}
-else if(t.dataset.d){sel=t.dataset.d;document.activeElement&&document.activeElement.blur();R();document.getElementById('panel').scrollIntoView({behavior:'smooth'});return}
-else{var a2=t.dataset.act;if(a2==='today'){cur=td()}else if(a2==='close'){sel=null}else if(a2==='save'){save(t.dataset.p);return}else if(a2==='wsave'){wsave();return}else if(a2==='wreset'){if(!ro())db.collection('weeks').doc(mon(sel)).delete();return}}
-R()});
-try{var sv=localStorage.getItem('me');if(sv)me=sv}catch(x){}
-R();
-function init(){if(!window.claude||!claude.use){document.getElementById('warn').innerHTML='<div class="warn">Vista sin conexión: solo se ve la rotación automática.</div>';return}
-claude.use('db').then(function(d){if(!d){document.getElementById('warn').innerHTML='<div class="warn">Vista de solo lectura: abre el enlace con tu cuenta de Claude para guardar cambios.</div>';return}
-db=d;var to=setTimeout(function(){document.getElementById('warn').innerHTML='<div class="warn">Tarda en conectar con los datos compartidos…</div>'},10000);
-db.collection('marks').onSnapshot(function(s){clearTimeout(to);document.getElementById('warn').innerHTML='';M={};s.docs.forEach(function(x){M[x.id]=x.data()});R()},function(){});
-db.collection('weeks').onSnapshot(function(s){W={};s.docs.forEach(function(x){W[x.id]=x.data()});R()},function(){})}).catch(function(){})}
-init();
-</script></body></html>
+var P = ['Gaby', 'Effy', 'Flor'];
+var C = {
+  Gaby: ['#F8C8DC', '#72243E'],
+  Effy: ['#D9CCF5', '#3C3489'],
+  Flor: ['#BDE8D0', '#085041']
+};
+var OS = ['GV', 'LV', 'LP'], OF = ['Gran Vía', 'Luis Vives', 'La Paz'];
+var TL = { vac: 'Vacaciones', off: 'Día libre', half: 'Medio día' };
+var DN = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+var MN = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+var HOL = {
+  '2026-01-01': 'Año Nuevo', '2026-01-06': 'Reyes', '2026-01-22': 'San Vicente Mártir',
+  '2026-03-19': 'San José', '2026-04-03': 'Viernes Santo', '2026-04-06': 'Lunes de Pascua',
+  '2026-04-13': 'San Vicente Ferrer', '2026-05-01': 'Día del Trabajo', '2026-06-24': 'San Juan',
+  '2026-08-15': 'Asunción', '2026-10-09': 'Día de la Comunitat', '2026-10-12': 'Fiesta Nacional',
+  '2026-12-08': 'Inmaculada', '2026-12-25': 'Navidad',
+  '2027-01-01': 'Año Nuevo', '2027-01-06': 'Reyes', '2027-03-19': 'San José',
+  '2027-03-26': 'Viernes Santo', '2027-03-29': 'Lunes de Pascua', '2027-05-01': 'Día del Trabajo',
+  '2027-06-24': 'San Juan', '2027-08-15': 'Asunción', '2027-10-09': 'Día de la Comunitat',
+  '2027-10-12': 'Fiesta Nacional', '2027-11-01': 'Todos los Santos', '2027-12-08': 'Inmaculada',
+  '2027-12-25': 'Navidad'
+};
+
+var STORE_KEY = 'rotaciones_valencia_v1';
+var M = {}, W = {}, me = 'all', view = 'week', cur = td(), sel = null;
+
+function loadState() {
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      var data = JSON.parse(raw);
+      M = data.M || {};
+      W = data.W || {};
+    }
+  } catch (e) {}
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify({ M: M, W: W }));
+  } catch (e) {}
+}
+
+function p2(n) { return (n < 10 ? '0' : '') + n; }
+function td() { var d = new Date(); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+function U(s) { var a = s.split('-'); return Date.UTC(+a[0], a[1] - 1, +a[2]); }
+function S(t) { var d = new Date(t); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); }
+function add(s, n) { return S(U(s) + n * 864e5); }
+function dow(s) { return (new Date(U(s)).getUTCDay() + 6) % 7; }
+function mon(s) { return add(s, -dow(s)); }
+function wk(s) { return Math.round((U(mon(s)) - U('2026-01-05')) / 6048e5); }
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function(c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function fd(s) { var a = s.split('-'); return DN[dow(s)] + ' ' + (+a[2]) + ' ' + MN[a[1] - 1].slice(0, 3); }
+
+function base(s) {
+  var m = mon(s);
+  if (W[m]) return [W[m].a, W[m].b, W[m].c];
+  var k = wk(s);
+  return [0, 1, 2].map(function(i) { return P[(((k + 1 + i) % 3) + 3) % 3]; });
+}
+
+function away(s, p) {
+  var m = p && M[s + '_' + p];
+  return !!m && (m.t === 'vac' || m.t === 'off');
+}
+
+function asg(s) {
+  if (dow(s) > 4 || HOL[s]) return null;
+  var a = base(s), f = [];
+  for (var i = 0; i < 3; i++) {
+    if (away(s, a[i])) {
+      a[i] = null;
+      f.push(i);
+    }
+  }
+  if (a[1]) {
+    var j = f.filter(function(i) { return i !== 1; })[0];
+    if (j !== undefined) {
+      a[j] = a[1];
+      a[1] = null;
+    }
+  }
+  return a;
+}
+
+function chip(p, dim) {
+  if (!p) return '<span class="chip none">cerrada</span>';
+  var c = C[p];
+  return '<span class="chip' + (dim && me !== 'all' && me !== p ? ' dim' : '') + '" style="background:' + c[0] + ';color:' + c[1] + '">' + p + '</span>';
+}
+
+function badges(s) {
+  return P.filter(function(p) { return M[s + '_' + p]; }).map(function(p) {
+    var m = M[s + '_' + p], c = C[p];
+    return '<span class="bd" style="background:' + c[0] + ';color:' + c[1] + '">' + p +
+      (m.t ? ' · ' + TL[m.t] : '') +
+      (m.h ? ' · ' + esc(m.h) : '') +
+      (m.n ? ' · ' + esc(m.n) : '') + '</span>';
+  }).join('');
+}
+
+function rWho() {
+  document.getElementById('who').innerHTML =
+    '<button class="pill' + (me === 'all' ? ' on' : '') + '" data-me="all">Todas</button>' +
+    P.map(function(p) {
+      return '<button class="pill' + (me === p ? ' on' : '') + '" data-me="' + p + '" style="background:' + C[p][0] + ';color:' + C[p][1] + ';border-color:' + C[p][1] + '">' + p + '</button>';
+    }).join('');
+}
+
+function rTabs() {
+  document.getElementById('tabs').innerHTML =
+    '<button class="' + (view === 'week' ? 'on' : '') + '" data-v="week">Semana</button>' +
+    '<button class="' + (view === 'month' ? 'on' : '') + '" data-v="month">Mes</button>';
+}
+
+function nav(t) {
+  return '<div class="nav"><button data-nav="-1" aria-label="Anterior">‹</button><b>' + t + '</b><button data-nav="1" aria-label="Siguiente">›</button></div>' +
+         '<div class="row"><button data-act="today">Hoy</button></div>';
+}
+
+function rWeek() {
+  var m = mon(cur), e = add(m, 6), a = m.split('-'), b = e.split('-');
+  var h = nav((+a[2]) + ' ' + MN[a[1] - 1].slice(0, 3) + ' – ' + (+b[2]) + ' ' + MN[b[1] - 1].slice(0, 3) + ' ' + b[0]);
+  for (var i = 0; i < 7; i++) {
+    var s = add(m, i), as = asg(s), we = i > 4, hol = HOL[s];
+    h += '<div class="day' + (we ? ' we' : '') + (s === td() ? ' today' : '') + '" data-d="' + s + '">' +
+         '<div class="dh"><b>' + fd(s) + '</b>' + (hol ? '<span class="hol">' + hol + '</span>' : '') + '</div>';
+    if (as) {
+      h += '<div class="offs">' + as.map(function(p, j) {
+        return '<div><div class="of">' + OF[j] + '</div>' + chip(p, 1) + '</div>';
+      }).join('') + '</div>';
+    }
+    var b2 = badges(s);
+    if (b2) h += '<div class="mk">' + b2 + '</div>';
+    h += '</div>';
+  }
+  return h;
+}
+
+function rMonth() {
+  var a = cur.split('-'), f = a[0] + '-' + a[1] + '-01', lead = dow(f);
+  var n = new Date(Date.UTC(+a[0], +a[1], 0)).getUTCDate();
+  var h = nav(MN[a[1] - 1] + ' ' + a[0]);
+  h += '<div class="grid">' + DN.map(function(d) { return '<div class="gh">' + d + '</div>'; }).join('');
+for (var i = 0; i < lead; i++) h += '';
+for (var day = 1; day <= n; day++) {
+var s = a[0] + '-' + a[1] + '-' + p2(day);
+var hol = HOL[s], as = asg(s);
+var cls = 'cell' + (hol ? ' holc' : '') + (s === td() ? ' today' : '') + (sel === s ? ' sel' : '');
+h += '' + day + '';
+if (as) {
+if (me !== 'all') {
+var idx = as.indexOf(me);
+h += '' + (idx >= 0 ? OS[idx] : '—') + '';
+} else {
+h += '' + as.map(function(p) {
+return p ? '' : '';
+}).join('') + '';
+}
+} else if (hol) {
+h += 'Fest';
+}
+h += '';
+}
+h += '';
+return h;
+}
+function rPanel() {
+var el = document.getElementById('panel');
+if (!sel) { el.innerHTML = ''; return; }
+var hol = HOL[sel], as = asg(sel);
+var h = '' + fd(sel) + (hol ? ' · ' + hol : '') + '' +
+'Cerrar';
+if (as) {
+h += '' + as.map(function(p, j) {
+return '' + OF[j] + '' + chip(p, 0) + '';
+}).join('') + '';
+}
+P.forEach(function(p) {
+var k = sel + '_' + p, m = M[k] || { t: '', h: '', n: '' };
+h += '' + p + '' +
+'' +
+'' +
+'<option value=""' + (!m.t ? ' selected' : '') + '>Normal / Asiste' +
+'<option value="vac"' + (m.t === 'vac' ? ' selected' : '') + '>Vacaciones' +
+'<option value="off"' + (m.t === 'off' ? ' selected' : '') + '>Día libre' +
+'<option value="half"' + (m.t === 'half' ? ' selected' : '') + '>Medio día' +
+'' +
+'' +
+'' +
+'' +
+'';
+});
+h += '';
+el.innerHTML = h;
+}
+function render() {
+rWho();
+rTabs();
+document.getElementById('main').innerHTML = view === 'week' ? rWeek() : rMonth();
+rPanel();
+}
+document.getElementById('app').addEventListener('click', function(e) {
+var btn = e.target.closest('[data-me]');
+if (btn) { me = btn.dataset.me; render(); return; }
+var tab = e.target.closest('[data-v]');
+if (tab) { view = tab.dataset.v; render(); return; }
+var navBtn = e.target.closest('[data-nav]');
+if (navBtn) {
+var dir = +navBtn.dataset.nav;
+if (view === 'week') {
+cur = add(cur, dir * 7);
+} else {
+var a = cur.split('-');
+var d = new Date(Date.UTC(+a[0], a[1] - 1 + dir, 1));
+cur = d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-01';
+}
+render();
+return;
+}
+var act = e.target.closest('[data-act]');
+if (act) {
+if (act.dataset.act === 'today') { cur = td(); sel = cur; }
+if (act.dataset.act === 'close') { sel = null; }
+render();
+return;
+}
+var dayEl = e.target.closest('[data-d]');
+if (dayEl) {
+sel = dayEl.dataset.d;
+render();
+}
+});
+document.getElementById('panel').addEventListener('change', updateField);
+document.getElementById('panel').addEventListener('input', updateField);
+function updateField(e) {
+var p = e.target.dataset.p, f = e.target.dataset.f;
+if (!p || !f || !sel) return;
+var k = sel + '_' + p;
+if (!M[k]) M[k] = { t: '', h: '', n: '' };
+M[k][f] = e.target.value;
+if (!M[k].t && !M[k].h && !M[k].n) delete M[k];
+saveState();
+document.getElementById('main').innerHTML = view === 'week' ? rWeek() : rMonth();
+}
+loadState();
+render();
